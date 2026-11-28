@@ -1,0 +1,17 @@
+[package]
+name = "bare-bundle-obfuscate"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+oxc = { version = "0.158.0", features = ["semantic", "codegen", "mangler"] }
+oxc_traverse = "0.158.0"
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
