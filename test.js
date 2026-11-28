@@ -137,7 +137,7 @@ test('seed changes the output but not the behavior', (t) => {
 test('a syntax error is reported with a location', (t) => {
   const bundle = new Bundle().write('/main.js', `const = `, { main: true })
 
-  t.exception(() => obfuscate(bundle), /main\.js:\d+:\d+/)
+  t.exception.all(() => obfuscate(bundle), /main\.js:\d+:\d+/)
 })
 
 test('assets are left untouched', (t) => {
