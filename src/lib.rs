@@ -55,16 +55,55 @@ pub unsafe extern "C" fn bare_bundle_obfuscate(
     result: *mut bare_bundle_obfuscate_result_t,
 ) -> i32 {
     let outcome = catch_unwind(AssertUnwindSafe(|| unsafe {
-        let options = &*options;
-
-        let options = Options {
-            flags: options.flags,
-            seed: options.seed,
-        };
-
-        obfuscate::obfuscate(slice_or_empty(input, len), &options)
+        obfuscate::obfuscate(slice_or_empty(input, len), &parse_options(&*options))
     }));
 
+    unsafe { finish(outcome, result) }
+}
+
+/// Obfuscate the single module at `url`, of type `kind`, or of the type its
+/// extension implies if `kind` is empty.
+///
+/// # Safety
+///
+/// `options`, `url`, `kind` and `result` must be valid pointers, and `input`
+/// must point to `len` readable bytes that are not modified for the duration
+/// of the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bare_bundle_obfuscate_module(
+    options: *const bare_bundle_obfuscate_options_t,
+    url: *const bare_bundle_obfuscate_string_t,
+    kind: *const bare_bundle_obfuscate_string_t,
+    input: *const u8,
+    len: usize,
+    result: *mut bare_bundle_obfuscate_result_t,
+) -> i32 {
+    let outcome = catch_unwind(AssertUnwindSafe(|| unsafe {
+        let url = to_string(&*url);
+        let kind = to_string(&*kind);
+
+        obfuscate::obfuscate_one(
+            &url,
+            (!kind.is_empty()).then_some(kind.as_str()),
+            slice_or_empty(input, len),
+            &parse_options(&*options),
+        )
+    }));
+
+    unsafe { finish(outcome, result) }
+}
+
+fn parse_options(options: &bare_bundle_obfuscate_options_t) -> Options {
+    Options {
+        flags: options.flags,
+        seed: options.seed,
+    }
+}
+
+unsafe fn finish(
+    outcome: std::thread::Result<Result<Vec<u8>, Vec<Diagnostic>>>,
+    result: *mut bare_bundle_obfuscate_result_t,
+) -> i32 {
     let (data, diagnostics) = match outcome {
         Ok(Ok(data)) => (data, Vec::new()),
         Ok(Err(diagnostics)) => (Vec::new(), diagnostics),
@@ -139,6 +178,10 @@ unsafe fn slice_or_empty<'a, T>(data: *const T, len: usize) -> &'a [T] {
     } else {
         unsafe { slice::from_raw_parts(data, len) }
     }
+}
+
+unsafe fn to_string(string: &bare_bundle_obfuscate_string_t) -> String {
+    String::from_utf8_lossy(unsafe { slice_or_empty(string.data, string.len) }).into_owned()
 }
 
 fn to_view(string: &str) -> bare_bundle_obfuscate_string_t {
