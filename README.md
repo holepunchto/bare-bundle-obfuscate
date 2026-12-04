@@ -49,6 +49,18 @@ The same seed and input always produce the same output, so builds are reproducib
 obfuscate(bundle, { level: 'high', seed: 42 })
 ```
 
+### Single modules
+
+`bare-bundle-obfuscate/module` obfuscates one module at a time, before there is a bundle. It takes the URL and source of the module and the same options, and `type` in place of the type a bundle header records:
+
+```js
+const obfuscateModule = require('bare-bundle-obfuscate/module')
+
+const { source } = obfuscateModule('file:///app/main.js', "module.exports = 'hello'", { seed: 42 })
+```
+
+The URL seeds the module as its key would in a bundle, so the same seed, URL and source always give the same output. Obfuscating keeps the extension of a module, so `extension` is that of the URL. A file that a bundle would leave untouched is returned as it is.
+
 ## License
 
 Apache-2.0

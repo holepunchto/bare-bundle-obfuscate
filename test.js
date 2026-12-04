@@ -2,6 +2,7 @@ const test = require('brittle')
 const Bundle = require('bare-bundle')
 const compile = require('bare-bundle-compile')
 const obfuscate = require('.')
+const obfuscateModule = require('./module')
 
 function run(bundle) {
   return eval(compile(bundle)).exports
@@ -146,4 +147,42 @@ test('assets are left untouched', (t) => {
   })
 
   t.is(sources(obfuscate(bundle))['/data.bin'], 'const notcode =')
+})
+
+test('a module is obfuscated the same way for the same seed and URL', (t) => {
+  const source = [
+    'function greet(name, loud) {',
+    "  if (loud) return 'HELLO ' + name.toUpperCase()",
+    "  return 'hello ' + name",
+    '}',
+    'module.exports = greet'
+  ].join('\n')
+
+  const obfuscated = (seed) =>
+    obfuscateModule('file:///app/greet.js', source, { level: 'high', seed }).source.toString()
+
+  t.is(obfuscated(1), obfuscated(1))
+  t.not(obfuscated(1), obfuscated(2))
+
+  const module = { exports: {} }
+
+  new Function('module', obfuscated(1))(module)
+
+  t.is(module.exports('bare', true), 'HELLO BARE')
+  t.is(module.exports('bare', false), 'hello bare')
+})
+
+test('a JSON module loses its whitespace, and other files are returned as they are', (t) => {
+  t.is(obfuscateModule('file:///app/data.json', '{ "a": 1 }').source.toString(), '{"a":1}')
+  t.is(obfuscateModule('file:///app/notes.md', '#  Notes ').source.toString(), '#  Notes ')
+})
+
+test('a module that cannot be obfuscated is reported where the problem is', (t) => {
+  try {
+    obfuscateModule('file:///app/broken.js', 'const a = 1\nlet = ;')
+    t.fail('should throw')
+  } catch (err) {
+    t.ok(err instanceof SyntaxError)
+    t.is(err.message, 'Unexpected token at file:///app/broken.js:2:7')
+  }
 })
