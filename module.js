@@ -30,7 +30,9 @@ module.exports = function obfuscateModule(url, source, opts = {}) {
 }
 
 function extensionOf(url) {
-  const match = url.replace(/[?#].*$/, '').match(/\.[a-z]+$/)
+  const end = url.search(/[?#]/)
+
+  const match = (end === -1 ? url : url.slice(0, end)).match(/\.[a-z]+$/)
 
   return match === null ? '' : match[0]
 }
